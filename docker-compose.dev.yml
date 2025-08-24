@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: secondbrain-mongodb-dev
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_dev_data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=mydatabase
+    networks:
+      - secondbrain-dev-network
+    restart: unless-stopped
+
+  # Node.js Backend Server (Development)
+  backend:
+    build:
+      context: ./Server
+      dockerfile: Dockerfile.dev
+    container_name: secondbrain-backend-dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./Server:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - MONGODB_URI=mongodb://mongodb:27017/mydatabase
+      - PORT=3000
+      - SECRET_KEY=dev_secret_key
+      - FRONTEND_ORIGIN=http://localhost:5173
+    depends_on:
+      - mongodb
+    networks:
+      - secondbrain-dev-network
+    restart: unless-stopped
+    command: npm run dev
+
+  # React Frontend (Development)
+  frontend:
+    build:
+      context: ./App
+      dockerfile: Dockerfile.dev
+    container_name: secondbrain-frontend-dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./App:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+    depends_on:
+      - backend
+    networks:
+      - secondbrain-dev-network
+    restart: unless-stopped
+    command: npm run dev -- --host 0.0.0.0
+
+volumes:
+  mongodb_dev_data:
+    driver: local
+
+networks:
+  secondbrain-dev-network:
+    driver: bridge
